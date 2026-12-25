@@ -1,0 +1,4 @@
+__pycache__/
+.pytest_cache/
+setup_log.txt
+.env

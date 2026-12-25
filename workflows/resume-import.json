@@ -1,0 +1,334 @@
+{
+  "name": "履歷知識庫匯入",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyX",
+              "value": 5,
+              "unit": "minutes"
+            }
+          ]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "value": "YOUR_FOLDER_ID",
+          "mode": "id"
+        },
+        "event": "fileCreated",
+        "options": {}
+      },
+      "id": "b224fa75-0b51-431b-85d7-85259203d6da",
+      "name": "新檔案上傳",
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "",
+          "name": "請換成你自己的憑證"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyX",
+              "value": 5,
+              "unit": "minutes"
+            }
+          ]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "value": "YOUR_FOLDER_ID",
+          "mode": "id"
+        },
+        "event": "fileUpdated",
+        "options": {}
+      },
+      "id": "a43ea089-3dd4-4616-bd99-5cc80e9ee9ac",
+      "name": "檔案更新",
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        208
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "",
+          "name": "請換成你自己的憑證"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "688bf428-e5bc-4955-923c-8c183adf11bb",
+              "name": "file_id",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "11dd3e83-abbb-4496-a08e-29fea09599b4",
+              "name": "file_name",
+              "value": "={{ $json.name }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ca5e37be-6b61-41d3-adf4-9066c00c348b",
+      "name": "檔案資訊",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        256,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "tableId": "documents",
+        "filterType": "string",
+        "filterString": "=metadata->>file_id=eq.{{ $json.file_id }}"
+      },
+      "id": "930e37b8-9e83-4fe1-afb4-90165de34f76",
+      "name": "刪除舊的段落",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        528,
+        -64
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "",
+          "name": "請換成你自己的憑證"
+        }
+      },
+      "notes": "檔案更新時先刪掉舊內容，避免重複"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.file_id }}",
+          "mode": "id"
+        },
+        "options": {
+          "googleFileConversion": {
+            "conversion": {
+              "docsToFormat": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            }
+          }
+        }
+      },
+      "id": "41d0884c-4238-4f5d-8438-82c47a3df2c1",
+      "name": "下載檔案",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        528,
+        176
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "",
+          "name": "請換成你自己的憑證"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "tableName": {
+          "__rl": true,
+          "value": "documents",
+          "mode": "id"
+        },
+        "options": {
+          "queryName": "match_documents"
+        }
+      },
+      "id": "1a6ea8df-91b0-48b7-99c8-3bb7618d9c86",
+      "name": "存入知識庫",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.1,
+      "position": [
+        800,
+        176
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "",
+          "name": "請換成你自己的憑證"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "9be071ac-a1a0-4358-9f68-ed28ef31331a",
+      "name": "Embeddings Google Gemini",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        720,
+        400
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "",
+          "name": "請換成你自己的憑證"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "dataType": "binary",
+        "textSplittingMode": "custom",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "file_id",
+                "value": "={{ $('檔案資訊').item.json.file_id }}"
+              },
+              {
+                "name": "file_name",
+                "value": "={{ $('檔案資訊').item.json.file_name }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "e41253ff-07ba-4e73-8d94-6123361283e2",
+      "name": "讀取檔案內容",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "chunkOverlap": 200,
+        "options": {}
+      },
+      "id": "432eb4d6-eebd-45c0-a387-c2268e4d2a0f",
+      "name": "切段落",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        976,
+        608
+      ]
+    }
+  ],
+  "connections": {
+    "新檔案上傳": {
+      "main": [
+        [
+          {
+            "node": "檔案資訊",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "檔案更新": {
+      "main": [
+        [
+          {
+            "node": "檔案資訊",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "檔案資訊": {
+      "main": [
+        [
+          {
+            "node": "刪除舊的段落",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "下載檔案",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "下載檔案": {
+      "main": [
+        [
+          {
+            "node": "存入知識庫",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini": {
+      "ai_embedding": [
+        [
+          {
+            "node": "存入知識庫",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "讀取檔案內容": {
+      "ai_document": [
+        [
+          {
+            "node": "存入知識庫",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "切段落": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "讀取檔案內容",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": []
+}
